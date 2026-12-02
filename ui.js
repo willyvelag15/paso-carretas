@@ -131,11 +131,11 @@
     const r = R(); const v = S.v;
     const gas = filtrar(S.fac).filter((x) => S.cat === FUEL || x.categoria !== FUEL);
     const fuel = S.fac.filter((x) => x.categoria === FUEL);
-    const nom = S.nom; const rn = rango(S.sel, v, S.nmax > S.max ? S.nmax : S.max);
+    const nom = S.nom; const vn = (v === 'dia' || v === 'semana') ? 'mes' : v; const rn = rango(inicio(S.sel, vn), vn, S.nmax > S.max ? S.nmax : S.max);
     const tarjetas = [
       { id: 'gasto', t: 'Gasto sin combustible', a: sum(gas.filter((x) => en(x, r.cs, r.ce))), b: sum(gas.filter((x) => en(x, r.ps, r.pe))), s: serie(gas, (x) => x.monto, v, r.ce, 12), c: '#0A84FF', bueno: 'baja', tab: 'gastos' },
       { id: 'comb', t: 'Compras de combustible', a: sum(fuel.filter((x) => en(x, r.cs, r.ce))), b: sum(fuel.filter((x) => en(x, r.ps, r.pe))), s: serie(fuel, (x) => x.monto, v, r.ce, 12), c: '#FF9F0A', bueno: 'sube', tab: 'combustible' },
-      { id: 'nom', t: 'Nómina pagada', a: sum(nom.filter((x) => en(x, rn.cs, rn.ce)), (x) => x.neto), b: sum(nom.filter((x) => en(x, rn.ps, rn.pe)), (x) => x.neto), s: serie(nom, (x) => x.neto, v, rn.ce, 12), c: '#5E5CE6', bueno: 'baja', tab: 'nomina' },
+      { id: 'nom', t: vn !== v ? 'Nómina de ' + etiqueta(rn.cs, 'mes') : 'Nómina pagada', a: sum(nom.filter((x) => en(x, rn.cs, rn.ce)), (x) => x.neto), b: sum(nom.filter((x) => en(x, rn.ps, rn.pe)), (x) => x.neto), s: serie(nom, (x) => x.neto, vn, rn.ce, 12), c: '#5E5CE6', bueno: 'baja', tab: 'nomina' },
       { id: 'sen', t: 'Gastos señalados', a: sum(gas.filter((x) => x.senalada === 'Sí' && en(x, r.cs, r.ce))), b: sum(gas.filter((x) => x.senalada === 'Sí' && en(x, r.ps, r.pe))), s: serie(gas.filter((x) => x.senalada === 'Sí'), (x) => x.monto, v, r.ce, 12), c: '#FF3B30', bueno: 'baja', tab: 'gastos', sen: true },
       { id: 'cash', t: 'Pagado en efectivo', a: sum(gas.filter((x) => x.forma_pago === 'Efectivo' && en(x, r.cs, r.ce))), b: sum(gas.filter((x) => x.forma_pago === 'Efectivo' && en(x, r.ps, r.pe))), s: serie(gas.filter((x) => x.forma_pago === 'Efectivo'), (x) => x.monto, v, r.ce, 12), c: '#FF9500', bueno: 'baja', tab: 'facturas' },
     ];
@@ -213,7 +213,7 @@
   }
 
   function nomina() {
-    const v = S.v; const r = rango(S.sel, v, S.nmax > S.max ? S.nmax : S.max);
+    const v = (S.v === 'dia' || S.v === 'semana') ? 'mes' : S.v; const r = rango(inicio(S.sel, v), v, S.nmax > S.max ? S.nmax : S.max);
     const q = S.q.trim().toLowerCase();
     const rows = S.nom.filter((x) => !q || x.trabajador.toLowerCase().includes(q) || x.rfc.toLowerCase().includes(q));
     const cur = rows.filter((x) => en(x, r.cs, r.ce)), prev = rows.filter((x) => en(x, r.ps, r.pe));
@@ -224,6 +224,7 @@
     const lista = Array.from(per.values()).sort((a, b) => b.t - a.t);
     const pf = t ? fam / t * 100 : 0;
     $('#p-nomina').innerHTML = `
+      ${v !== S.v ? '<p class="nota aviso">La gasolinera timbra los recibos de nómina en bloque al cierre de cada mes (aunque la nómina sea semanal), por eso por día o semana se muestra el mes completo.</p>' : ''}
       <div class="card resumen-total"><span class="kt">Nómina · ${esc(etiqueta(r.cs, v))}</span><span class="kv grande">${esc(money(t))}</span>
         <span class="kf">${delta(pct(t, tp), 'baja')}<span class="ka">antes ${esc(short(tp))}</span></span>
         <div class="dos"><div><span class="ka">Semanal</span><b>${esc(short(sem))}</b></div><div><span class="ka">Quincenal</span><b>${esc(short(qui))}</b></div></div>
