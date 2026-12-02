@@ -27,7 +27,7 @@
     for (const w of enc.accesos) {
       try { crudo = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(w.iv) }, ku, b64(w.ct)); break; } catch (e) {}
     }
-    if (!crudo) { const x = new Error('Usuario o contraseña incorrectos'); x.malaClave = true; throw x; }
+    if (!crudo) { const x = new Error('Correo o contraseña incorrectos'); x.malaClave = true; throw x; }
     const kd = await crypto.subtle.importKey('raw', crudo, { name: 'AES-GCM' }, false, ['decrypt']);
     const zip = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv) }, kd, b64(enc.ct));
     const txt = await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'))).text();

@@ -40,7 +40,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 .ico{width:72px;height:72px;border-radius:18px;margin:0 auto 6px;display:grid;place-items:center;background:#0a84ff;color:#fff;font-size:34px;font-weight:700}
 .caja h1{text-align:center;margin:0;font-size:28px;font-weight:700;letter-spacing:-.02em}
 .caja p{margin:0;text-align:center;color:var(--color-fg-muted);font-size:15px}
-.caja input[type=text],.caja input[type=password]{font:inherit;font-size:17px;padding:14px;border-radius:12px;border:0;background:var(--color-panel);color:var(--color-fg);outline:none}
+.caja input[type=email],.caja input[type=password]{font:inherit;font-size:17px;padding:14px;border-radius:12px;border:0;background:var(--color-panel);color:var(--color-fg);outline:none}
 .caja .rec{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--color-fg-muted)}
 .caja button{font:inherit;font-size:17px;font-weight:600;padding:15px;border-radius:12px;border:0;background:#0a84ff;color:#fff;cursor:pointer}
 .caja button:disabled{opacity:.6}
@@ -55,7 +55,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
     <div class="ico">P</div>
     <h1>Paso Carretas</h1>
     <p>Gastos, combustible y nómina</p>
-    <input type="text" id="usuario" placeholder="Usuario" autocomplete="username" autocapitalize="none" required>
+    <input type="email" id="usuario" placeholder="Correo" autocomplete="username" autocapitalize="none" required>
     <input type="password" id="clave" placeholder="Contraseña" autocomplete="current-password" required>
     <label class="rec"><input type="checkbox" id="recordar" checked> Recordarme en este teléfono</label>
     <div class="error" id="login-error" hidden></div>
