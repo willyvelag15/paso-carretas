@@ -39,7 +39,7 @@
     $('#app').hidden = false;
     const g = new Date(p.generado);
     $('#actualizado').textContent = 'Actualizado ' + g.toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    window.dash.cargar({ datasets: { facturas: d3.csvParse(p.facturas), nomina: d3.csvParse(p.nomina) } });
+    window.PCApp.cargar(p); document.getElementById('tabbar').hidden = false;
   }
 
   async function guardarSesion(usuario, clave) {
@@ -79,7 +79,7 @@
   });
 
   $('#btn-salir').addEventListener('click', () => {
-    store.del(); window.dash.vaciar();
+    store.del(); document.getElementById('tabbar').hidden = true;
     $('#app').hidden = true; $('#login').hidden = false;
   });
 
