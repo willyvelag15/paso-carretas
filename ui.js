@@ -66,6 +66,21 @@
     return out;
   }
   const N = { dia: 30, semana: 16, mes: 13, anio: 6 };
+  // Nómina: los recibos se timbran en bloque al cierre del mes. Por día/semana se reparte cada recibo
+  // entre los días del mes en que se timbró (estimado) para ver cuánto corresponde a cada semana.
+  const prorr = () => S.v === 'dia' || S.v === 'semana';
+  function amtN(x, a, b) {
+    if (!prorr()) return en(x, a, b) ? x.neto : 0;
+    const m0 = x.fecha.slice(0, 7) + '-01', m1 = add(sig(m0, 'mes'), -1);
+    const lo = a > m0 ? a : m0, hi = b < m1 ? b : m1;
+    if (lo > hi) return 0;
+    return x.neto * (dias(lo, hi) + 1) / (dias(m0, m1) + 1);
+  }
+  function serieN(rows, v, hasta, n) {
+    const out = []; let c = inicio(hasta, v);
+    for (let i = 0; i < n; i++) { const e = add(sig(c, v), -1); out.unshift({ k: c, y: rows.reduce((s, x) => s + amtN(x, c, e), 0) }); c = ant(c, v); }
+    return out;
+  }
 
   /* ---------- gráficas (SVG) ---------- */
   function spark(pts, color) {
@@ -131,11 +146,11 @@
     const r = R(); const v = S.v;
     const gas = filtrar(S.fac).filter((x) => S.cat === FUEL || x.categoria !== FUEL);
     const fuel = S.fac.filter((x) => x.categoria === FUEL);
-    const nom = S.nom; const vn = (v === 'dia' || v === 'semana') ? 'mes' : v; const rn = rango(inicio(S.sel, vn), vn, S.nmax > S.max ? S.nmax : S.max);
+    const nom = S.nom; const rn = rango(S.sel, v, S.nmax > S.max ? S.nmax : S.max);
     const tarjetas = [
       { id: 'gasto', t: 'Gasto sin combustible', a: sum(gas.filter((x) => en(x, r.cs, r.ce))), b: sum(gas.filter((x) => en(x, r.ps, r.pe))), s: serie(gas, (x) => x.monto, v, r.ce, 12), c: '#0A84FF', bueno: 'baja', tab: 'gastos' },
       { id: 'comb', t: 'Compras de combustible', a: sum(fuel.filter((x) => en(x, r.cs, r.ce))), b: sum(fuel.filter((x) => en(x, r.ps, r.pe))), s: serie(fuel, (x) => x.monto, v, r.ce, 12), c: '#FF9F0A', bueno: 'sube', tab: 'combustible' },
-      { id: 'nom', t: vn !== v ? 'Nómina de ' + etiqueta(rn.cs, 'mes') : 'Nómina pagada', a: sum(nom.filter((x) => en(x, rn.cs, rn.ce)), (x) => x.neto), b: sum(nom.filter((x) => en(x, rn.ps, rn.pe)), (x) => x.neto), s: serie(nom, (x) => x.neto, vn, rn.ce, 12), c: '#5E5CE6', bueno: 'baja', tab: 'nomina' },
+      { id: 'nom', t: prorr() ? 'Nómina (estimada)' : 'Nómina pagada', a: sum(nom, (x) => amtN(x, rn.cs, rn.ce)), b: sum(nom, (x) => amtN(x, rn.ps, rn.pe)), s: serieN(nom, v, rn.ce, 12), c: '#5E5CE6', bueno: 'baja', tab: 'nomina' },
       { id: 'sen', t: 'Gastos señalados', a: sum(gas.filter((x) => x.senalada === 'Sí' && en(x, r.cs, r.ce))), b: sum(gas.filter((x) => x.senalada === 'Sí' && en(x, r.ps, r.pe))), s: serie(gas.filter((x) => x.senalada === 'Sí'), (x) => x.monto, v, r.ce, 12), c: '#FF3B30', bueno: 'baja', tab: 'gastos', sen: true },
       { id: 'cash', t: 'Pagado en efectivo', a: sum(gas.filter((x) => x.forma_pago === 'Efectivo' && en(x, r.cs, r.ce))), b: sum(gas.filter((x) => x.forma_pago === 'Efectivo' && en(x, r.ps, r.pe))), s: serie(gas.filter((x) => x.forma_pago === 'Efectivo'), (x) => x.monto, v, r.ce, 12), c: '#FF9500', bueno: 'baja', tab: 'facturas' },
     ];
@@ -213,19 +228,20 @@
   }
 
   function nomina() {
-    const v = (S.v === 'dia' || S.v === 'semana') ? 'mes' : S.v; const r = rango(inicio(S.sel, v), v, S.nmax > S.max ? S.nmax : S.max);
+    const v = S.v; const r = rango(S.sel, v, S.nmax > S.max ? S.nmax : S.max);
     const q = S.q.trim().toLowerCase();
     const rows = S.nom.filter((x) => !q || x.trabajador.toLowerCase().includes(q) || x.rfc.toLowerCase().includes(q));
-    const cur = rows.filter((x) => en(x, r.cs, r.ce)), prev = rows.filter((x) => en(x, r.ps, r.pe));
-    const t = sum(cur, (x) => x.neto), tp = sum(prev, (x) => x.neto);
-    const sem = sum(cur.filter((x) => x.periodicidad === 'Semanal'), (x) => x.neto), qui = sum(cur.filter((x) => x.periodicidad === 'Quincenal'), (x) => x.neto);
-    const fam = sum(cur.filter((x) => x.grupo !== 'Resto del personal'), (x) => x.neto);
-    const per = new Map(); cur.forEach((x) => { const o = per.get(x.rfc) || { n: x.trabajador, g: x.grupo, p: x.periodicidad, t: 0, c: 0, rec: [] }; o.t += x.neto; o.c++; o.rec.push(x); per.set(x.rfc, o); });
+    const A = (x) => amtN(x, r.cs, r.ce);
+    const cur = rows.filter((x) => A(x) > 0);
+    const t = sum(cur, A), tp = sum(rows, (x) => amtN(x, r.ps, r.pe));
+    const sem = sum(cur.filter((x) => x.periodicidad === 'Semanal'), A), qui = sum(cur.filter((x) => x.periodicidad === 'Quincenal'), A);
+    const fam = sum(cur.filter((x) => x.grupo !== 'Resto del personal'), A);
+    const per = new Map(); cur.forEach((x) => { const o = per.get(x.rfc) || { n: x.trabajador, g: x.grupo, p: x.periodicidad, t: 0, c: 0, rec: [] }; o.t += A(x); o.c++; o.rec.push(x); per.set(x.rfc, o); });
     const lista = Array.from(per.values()).sort((a, b) => b.t - a.t);
     const pf = t ? fam / t * 100 : 0;
     $('#p-nomina').innerHTML = `
-      ${v !== S.v ? '<p class="nota aviso">La gasolinera timbra los recibos de nómina en bloque al cierre de cada mes (aunque la nómina sea semanal), por eso por día o semana se muestra el mes completo.</p>' : ''}
-      <div class="card resumen-total"><span class="kt">Nómina · ${esc(etiqueta(r.cs, v))}</span><span class="kv grande">${esc(money(t))}</span>
+      ${prorr() ? '<p class="nota aviso">Monto estimado: la gasolinera timbra los recibos en bloque al cierre del mes, así que cada recibo se reparte entre los días del mes en que se timbró. Mes y Año muestran los montos exactos.</p>' : ''}
+      <div class="card resumen-total"><span class="kt">Nómina${prorr() ? ' estimada' : ''} · ${esc(etiqueta(r.cs, v))}</span><span class="kv grande">${esc(money(t))}</span>
         <span class="kf">${delta(pct(t, tp), 'baja')}<span class="ka">antes ${esc(short(tp))}</span></span>
         <div class="dos"><div><span class="ka">Semanal</span><b>${esc(short(sem))}</b></div><div><span class="ka">Quincenal</span><b>${esc(short(qui))}</b></div></div>
         <div class="barra-fam"><i style="width:${pf.toFixed(1)}%"></i></div><span class="ka">A familiares: <b>${pf.toFixed(0)}%</b> (${esc(short(fam))}) · ${lista.length} personas con recibo</span></div>
@@ -233,11 +249,11 @@
         <div class="leyenda"><i style="background:#5E5CE6"></i>Semanal <i style="background:#64D2FF"></i>Quincenal <i style="background:#C7C7CC"></i>Otra</div><div class="chart" id="ch-nom"></div></div>
       <div class="card"><div class="card-h"><h2>Trabajadores</h2><span class="sub">Toca uno para ver sus recibos</span></div>
         ${lista.map((o, i) => `<div class="per" data-i="${i}"><button class="per-h"><span class="av${o.g !== 'Resto del personal' ? ' fam' : ''}">${esc(o.n.split(' ').slice(0, 2).map((w) => w[0]).join(''))}</span>
-          <span class="per-n">${esc(o.n)}<small>${esc(o.p)} · ${o.c} recibo${o.c === 1 ? '' : 's'}${o.g !== 'Resto del personal' ? ' · familia' : ''}</small></span><b>${esc(money(o.t))}</b></button><div class="per-b" hidden></div></div>`).join('') || '<p class="vacio">Sin recibos en este periodo.</p>'}
+          <span class="per-n">${esc(o.n)}<small>${esc(o.p)} · ${o.c} recibo${o.c === 1 ? '' : 's'}${prorr() ? ' del mes' : ''}${o.g !== 'Resto del personal' ? ' · familia' : ''}</small></span><b>${esc(money(o.t))}</b></button><div class="per-b" hidden></div></div>`).join('') || '<p class="vacio">Sin recibos en este periodo.</p>'}
       </div>`;
-    const s1 = new Map(serie(rows.filter((x) => x.periodicidad === 'Semanal'), (x) => x.neto, v, r.ce, N[v]).map((p) => [p.k, p.y]));
-    const s2 = new Map(serie(rows.filter((x) => x.periodicidad === 'Quincenal'), (x) => x.neto, v, r.ce, N[v]).map((p) => [p.k, p.y]));
-    barras($('#ch-nom'), serie(rows, (x) => x.neto, v, r.ce, N[v]).map((p) => ({ k: p.k, a: s1.get(p.k) || 0, b: s2.get(p.k) || 0, c: p.y - (s1.get(p.k) || 0) - (s2.get(p.k) || 0) })), [{ k: 'a', color: '#5E5CE6' }, { k: 'b', color: '#64D2FF' }, { k: 'c', color: '#C7C7CC' }], v, elegir);
+    const s1 = new Map(serieN(rows.filter((x) => x.periodicidad === 'Semanal'), v, r.ce, N[v]).map((p) => [p.k, p.y]));
+    const s2 = new Map(serieN(rows.filter((x) => x.periodicidad === 'Quincenal'), v, r.ce, N[v]).map((p) => [p.k, p.y]));
+    barras($('#ch-nom'), serieN(rows, v, r.ce, N[v]).map((p) => ({ k: p.k, a: s1.get(p.k) || 0, b: s2.get(p.k) || 0, c: p.y - (s1.get(p.k) || 0) - (s2.get(p.k) || 0) })), [{ k: 'a', color: '#5E5CE6' }, { k: 'b', color: '#64D2FF' }, { k: 'c', color: '#C7C7CC' }], v, elegir);
     $$('#p-nomina .per').forEach((el) => { const o = lista[+el.dataset.i]; $('.per-h', el).addEventListener('click', () => { const b = $('.per-b', el); b.hidden = !b.hidden; if (!b.hidden) b.innerHTML = o.rec.sort((a, c) => (a.fecha < c.fecha ? 1 : -1)).map((x) => `<div class="fila"><span>${esc(fechaCorta(x.fecha))}</span><b>${esc(money2(x.neto))}</b></div>`).join(''); }); });
   }
 
